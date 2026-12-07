@@ -44,6 +44,7 @@ export function FindingDetailPage() {
     addFindingComment,
     addFindingEvidence,
     saveAiAnalysis,
+    setFindingAiAnalyses,
     decideAiAnalysis,
     notifyToast,
   } = useApp();
@@ -80,6 +81,16 @@ export function FindingDetailPage() {
                 : null,
             });
           }
+        });
+      backendApi
+        .getAiAnalyses(findingId)
+        .then((list) => {
+          if (Array.isArray(list) && list.length > 0) {
+            setFindingAiAnalyses(findingId, list);
+          }
+        })
+        .catch(() => {
+          // ai-service optional
         });
     } else if (localFinding) {
       setDetail({
@@ -151,21 +162,45 @@ export function FindingDetailPage() {
     notifyToast('success', 'Preuve documentaire rattachée au dossier.');
   };
 
-  const handleRunAi = (useCase: AiAnalysisResult['useCase']) => {
+  const handleRunAi = async (useCase: AiAnalysisResult['useCase']) => {
     setAiLoading(true);
-    setTimeout(() => {
-      const result = generateResponsibleAiAnalysis({
-        useCase,
-        finding: detail,
-        transaction: detail.transaction || undefined,
-        supplier: detail.transaction?.supplier || undefined,
-        meta,
-        customQuestion: ragQuestion.trim() || undefined,
-      });
-      saveAiAnalysis(detail.id, result);
+    try {
+      if (mode === 'LIVE') {
+        const remoteResult = await backendApi.aiAnalyze({
+          useCase,
+          findingId: detail.id,
+          transactionId: detail.transactionId,
+          finding: detail,
+          transaction: detail.transaction || undefined,
+          supplier: detail.transaction?.supplier || undefined,
+          meta,
+          customQuestion: ragQuestion.trim() || undefined,
+        });
+        saveAiAnalysis(detail.id, remoteResult);
+        notifyToast(
+          'success',
+          remoteResult.usedRealLlm
+            ? `Analyse générée par ${remoteResult.modelVersion} (validation humaine requise).`
+            : 'Analyse IA FastAPI générée (soumise à validation humaine).'
+        );
+        return;
+      }
+    } catch {
+      // Fallback transparently to local simulator if ai-service is offline
+    } finally {
       setAiLoading(false);
-      notifyToast('info', 'Analyse IA générée (soumise à validation humaine).');
-    }, 350);
+    }
+
+    const result = generateResponsibleAiAnalysis({
+      useCase,
+      finding: detail,
+      transaction: detail.transaction || undefined,
+      supplier: detail.transaction?.supplier || undefined,
+      meta,
+      customQuestion: ragQuestion.trim() || undefined,
+    });
+    saveAiAnalysis(detail.id, result);
+    notifyToast('info', 'Analyse IA générée (soumise à validation humaine).');
   };
 
   return (
@@ -523,9 +558,14 @@ export function FindingDetailPage() {
                 className="rounded-2xl bg-white p-5 border border-slate-200/90 shadow-xs space-y-3 text-xs"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono font-bold text-indigo-700">
-                    {ai.useCase}
-                  </span>
+                  <div>
+                    <span className="font-mono font-bold text-indigo-700">
+                      {ai.useCase}
+                    </span>
+                    <span className="ml-2 text-[10px] font-mono text-slate-400">
+                      {ai.modelVersion}
+                    </span>
+                  </div>
                   <span
                     className={`rounded-full px-2 py-0.5 font-semibold ${
                       ai.humanDecision === 'ACCEPTED'

@@ -1,9 +1,12 @@
 import type {
+  AiAnalysisResult,
+  AiDecisionStatus,
   Finding,
   FindingDetail,
   FindingRequest,
   LoginCredentials,
   LoginResponse,
+  MlAnomalyDetectionResponse,
   NotificationItem,
   Supplier,
   SupplierRequest,
@@ -195,4 +198,41 @@ export const backendApi = {
     requestJson<NotificationItem[]>(
       findingId ? `/api/notifications?findingId=${findingId}` : '/api/notifications'
     ),
+
+  // AI & ML FastAPI Service (Phase 2)
+  aiAnalyze: (payload: {
+    useCase: AiAnalysisResult['useCase'];
+    findingId?: number;
+    transactionId?: number;
+    finding?: unknown;
+    transaction?: unknown;
+    supplier?: unknown;
+    meta?: unknown;
+    customQuestion?: string;
+  }) =>
+    requestJson<AiAnalysisResult>('/api/ai/analyze', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getAiAnalyses: (findingId?: number) =>
+    requestJson<AiAnalysisResult[]>(
+      findingId ? `/api/ai/analyses?findingId=${findingId}` : '/api/ai/analyses'
+    ),
+
+  decideAiAnalysis: (analysisId: string, decision: AiDecisionStatus, note?: string) =>
+    requestJson<AiAnalysisResult>(`/api/ai/analyses/${analysisId}/decision`, {
+      method: 'PATCH',
+      body: JSON.stringify({ decision, note }),
+    }),
+
+  runMlAnomalyDetection: (payload?: {
+    transactions?: unknown[];
+    suppliers?: unknown[];
+    findings?: unknown[];
+  }) =>
+    requestJson<MlAnomalyDetectionResponse>('/api/ai/anomaly-detection', {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    }),
 };

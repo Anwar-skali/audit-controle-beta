@@ -156,6 +156,50 @@ export interface AiAnalysisResult {
   draftReport?: string;
   humanDecision: AiDecisionStatus;
   humanNote?: string;
+  latencyMs?: number;
+  usedRealLlm?: boolean;
+}
+
+export interface BenfordDigitStat {
+  digit: number;
+  observedPct: number;
+  expectedPct: number;
+  count: number;
+  deviationPct: number;
+}
+
+export interface TransactionMlScore {
+  transactionId: number;
+  reference: string;
+  supplierId: number;
+  supplierName: string;
+  amount: number;
+  currency: string;
+  mlRiskScore: number;
+  isMlOutlier: boolean;
+  reasons: string[];
+}
+
+export interface SupplierRiskScore {
+  supplierId: number;
+  supplierName: string;
+  status: string;
+  transactionCount: number;
+  findingCount: number;
+  totalExposure: number;
+  riskScore: number;
+  riskLevel: string;
+}
+
+export interface MlAnomalyDetectionResponse {
+  analyzedTransactions: number;
+  mlOutlierCount: number;
+  benfordMad: number;
+  benfordConformity: string;
+  benfordDigits: BenfordDigitStat[];
+  transactionScores: TransactionMlScore[];
+  supplierRiskScores: SupplierRiskScore[];
+  summary: string;
 }
 
 export interface FindingWorkflowMeta {

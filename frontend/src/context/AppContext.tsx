@@ -101,6 +101,7 @@ interface AppContextValue {
     evidence: Omit<FindingEvidence, 'id' | 'addedBy' | 'createdAt'>
   ) => void;
   saveAiAnalysis: (findingId: number, analysis: AiAnalysisResult) => void;
+  setFindingAiAnalyses: (findingId: number, analyses: AiAnalysisResult[]) => void;
   decideAiAnalysis: (
     findingId: number,
     analysisId: string,
@@ -728,6 +729,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     appendAuditLog('RUN_AI_ASSISTANT', `Finding #${findingId} (${analysis.useCase})`);
   };
 
+  const setFindingAiAnalyses = (findingId: number, analyses: AiAnalysisResult[]) => {
+    setWorkflowMeta((prev) => {
+      const cur = ensureMeta(prev, findingId);
+      return {
+        ...prev,
+        [findingId]: {
+          ...cur,
+          aiAnalyses: analyses,
+        },
+      };
+    });
+  };
+
   const decideAiAnalysis = (
     findingId: number,
     analysisId: string,
@@ -746,6 +760,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         },
       };
     });
+    if (mode === 'LIVE') {
+      backendApi.decideAiAnalysis(analysisId, decision, note).catch(() => {
+        // Keep local optimistic update if analysis was generated locally
+      });
+    }
     appendAuditLog('AI_HUMAN_DECISION', `Finding #${findingId} -> ${decision}`);
   };
 
@@ -851,6 +870,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         addFindingComment,
         addFindingEvidence,
         saveAiAnalysis,
+        setFindingAiAnalyses,
         decideAiAnalysis,
         toggleControlRule,
         updateRuleThreshold,

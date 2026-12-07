@@ -32,3 +32,18 @@ target/
 *.log
 tmp/
 
+
+### Environment & Secrets ###
+.env
+**/.env
+*.env.local
+
+### Python / AI Service ###
+**/__pycache__/
+*.py[cod]
+ai-service/.venv/
+.pytest_cache/
+
+### Frontend ###
+frontend/node_modules/
+frontend/dist/

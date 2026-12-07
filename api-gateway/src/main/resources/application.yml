@@ -19,6 +19,7 @@ spring:
               - GET
               - POST
               - PUT
+              - PATCH
               - DELETE
               - OPTIONS
             allowedHeaders: "*"
@@ -47,6 +48,11 @@ spring:
           uri: lb://notification-service
           predicates:
             - Path=/api/notifications/**, /notifications/**
+
+        - id: ai-service-route
+          uri: lb://ai-service
+          predicates:
+            - Path=/api/ai/**
 
 eureka:
   client:

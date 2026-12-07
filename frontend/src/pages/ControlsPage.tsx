@@ -2,14 +2,16 @@ import { useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  BrainCircuit,
   CheckCircle2,
   Play,
   Sliders,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { backendApi } from '../services/api';
 import { runDeterministicControls } from '../services/controlEngine';
 import { SeverityBadge } from '../components/Badge';
-import type { DetectedAnomaly } from '../types/audit';
+import type { DetectedAnomaly, MlAnomalyDetectionResponse } from '../types/audit';
 
 export function ControlsPage() {
   const {
@@ -30,6 +32,30 @@ export function ControlsPage() {
     runDeterministicControls(transactions, suppliers, findings, controlRules)
   );
   const [creatingId, setCreatingId] = useState<string | null>(null);
+  const [mlResult, setMlResult] = useState<MlAnomalyDetectionResponse | null>(null);
+  const [mlLoading, setMlLoading] = useState(false);
+
+  const handleRunMl = async () => {
+    setMlLoading(true);
+    try {
+      const res = await backendApi.runMlAnomalyDetection({
+        transactions,
+        suppliers,
+        findings,
+      });
+      setMlResult(res);
+      notifyToast('success', res.summary);
+    } catch (err) {
+      notifyToast(
+        'error',
+        err instanceof Error
+          ? `Service ML FastAPI (:8086) indisponible : ${err.message}`
+          : 'Service ML indisponible'
+      );
+    } finally {
+      setMlLoading(false);
+    }
+  };
 
   // Keep alreadyHasFinding fresh when findings change
   const enrichedAnomalies = useMemo(() => {
@@ -102,14 +128,25 @@ export function ControlsPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleRunEngine}
-          className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition-colors"
-        >
-          <Play className="h-4 w-4" />
-          Exécuter les contrôles ({transactions.length} op.)
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            disabled={mlLoading}
+            onClick={handleRunMl}
+            className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-60 transition-colors"
+          >
+            <BrainCircuit className="h-4 w-4" />
+            {mlLoading ? 'Scoring ML...' : 'Scoring ML & Loi de Benford'}
+          </button>
+          <button
+            type="button"
+            onClick={handleRunEngine}
+            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition-colors"
+          >
+            <Play className="h-4 w-4" />
+            Exécuter les contrôles ({transactions.length} op.)
+          </button>
+        </div>
       </div>
 
       {/* Rules Configuration */}
@@ -247,6 +284,87 @@ export function ControlsPage() {
           )}
         </div>
       </div>
+
+      {/* ML Anomaly Detection & Benford's Law Results */}
+      {mlResult && (
+        <div className="rounded-2xl bg-white border border-indigo-200/80 shadow-xs overflow-hidden">
+          <div className="px-6 py-4 border-b border-indigo-100 bg-indigo-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
+                <BrainCircuit className="h-4 w-4 text-indigo-600" />
+                Détection Statistique & ML (Isolation Forest + Loi de Benford)
+              </h2>
+              <p className="text-xs text-slate-600 mt-0.5">{mlResult.summary}</p>
+            </div>
+            <span className="rounded-full bg-indigo-100 px-3 py-1 text-xs font-mono font-semibold text-indigo-800">
+              Benford MAD: {mlResult.benfordMad}% · {mlResult.benfordConformity}
+            </span>
+          </div>
+
+          <div className="p-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
+                Top Transactions Scorées (Isolation Forest)
+              </h3>
+              <div className="space-y-2">
+                {mlResult.transactionScores.slice(0, 5).map((tx) => (
+                  <div
+                    key={tx.transactionId}
+                    className={`rounded-xl border p-3 text-xs ${
+                      tx.isMlOutlier
+                        ? 'border-rose-200 bg-rose-50/40'
+                        : 'border-slate-200 bg-slate-50/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between font-semibold">
+                      <span className="font-mono text-slate-900">
+                        {tx.reference} · {tx.supplierName}
+                      </span>
+                      <span
+                        className={`font-mono px-2 py-0.5 rounded-full ${
+                          tx.mlRiskScore >= 70
+                            ? 'bg-rose-100 text-rose-700'
+                            : 'bg-slate-200 text-slate-700'
+                        }`}
+                      >
+                        Score {tx.mlRiskScore}/100
+                      </span>
+                    </div>
+                    <p className="text-slate-600 mt-1">{tx.reasons.join(' · ')}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
+                Scoring de Risque Fournisseurs
+              </h3>
+              <div className="space-y-2">
+                {mlResult.supplierRiskScores.slice(0, 5).map((sup) => (
+                  <div
+                    key={sup.supplierId}
+                    className="rounded-xl border border-slate-200 p-3 text-xs flex items-center justify-between"
+                  >
+                    <div>
+                      <p className="font-semibold text-slate-900">{sup.supplierName}</p>
+                      <p className="text-slate-500">
+                        Statut: {sup.status} · {sup.transactionCount} op. · {sup.findingCount} constat(s)
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <span className="font-mono font-bold text-slate-900 block">
+                        {sup.riskScore}/100
+                      </span>
+                      <SeverityBadge severity={sup.riskLevel} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Execution History (BF-CTL-05) */}
       <div className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
