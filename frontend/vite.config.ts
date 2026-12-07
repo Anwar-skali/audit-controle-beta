@@ -27,6 +27,10 @@ export default defineConfig({
         target: 'http://localhost:8085',
         changeOrigin: true,
       },
+      '/actuator': {
+        target: 'http://localhost:8085',
+        changeOrigin: true,
+      },
     },
   },
 })

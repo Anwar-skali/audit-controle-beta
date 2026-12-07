@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -13,7 +13,10 @@ import {
 import { useApp } from '../context/AppContext';
 import { StatusBadge } from '../components/Badge';
 import { Modal } from '../components/Modal';
+import { Pagination } from '../components/Pagination';
 import type { TransactionRequest } from '../types/audit';
+
+const PAGE_SIZE = 15;
 
 interface ParsedCsvRow {
   rowNum: number;
@@ -49,6 +52,7 @@ export function TransactionsPage() {
   const [supplierFilter, setSupplierFilter] = useState(initialSupplierId);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [typeFilter, setTypeFilter] = useState('ALL');
+  const [page, setPage] = useState(1);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -86,6 +90,15 @@ export function TransactionsPage() {
       );
     });
   }, [transactions, supplierFilter, statusFilter, typeFilter, search, supplierMap]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, supplierFilter, statusFilter, typeFilter]);
+
+  const paginatedTransactions = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filtered.slice(start, start + PAGE_SIZE);
+  }, [filtered, page]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -201,15 +214,18 @@ export function TransactionsPage() {
     let importedCount = 0;
     for (const row of validRows) {
       try {
-        await createTransaction({
-          reference: row.reference,
-          supplierId: row.supplierId,
-          amount: row.amount,
-          currency: row.currency,
-          type: row.type,
-          createdBy: row.createdBy,
-          status: 'PENDING',
-        });
+        await createTransaction(
+          {
+            reference: row.reference,
+            supplierId: row.supplierId,
+            amount: row.amount,
+            currency: row.currency,
+            type: row.type,
+            createdBy: row.createdBy,
+            status: 'PENDING',
+          },
+          `csv-${row.reference}`
+        );
         importedCount++;
       } catch {
         // skip failed rows
@@ -295,6 +311,15 @@ export function TransactionsPage() {
           <button
             type="button"
             onClick={() => {
+              setForm({
+                reference: '',
+                supplierId: suppliers[0]?.id || 1,
+                amount: 0,
+                currency: 'EUR',
+                type: 'INVOICE',
+                createdBy: currentUserName.split(' (')[0],
+                status: 'PENDING',
+              });
               setFormError(null);
               setCreateOpen(true);
             }}
@@ -374,7 +399,7 @@ export function TransactionsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
-              {filtered.map((tx) => {
+              {paginatedTransactions.map((tx) => {
                 const sup = supplierMap.get(tx.supplierId);
                 const txFindings = findings.filter((f) => f.transactionId === tx.id);
                 return (
@@ -441,6 +466,12 @@ export function TransactionsPage() {
             </tbody>
           </table>
         </div>
+        <Pagination
+          totalItems={filtered.length}
+          pageSize={PAGE_SIZE}
+          currentPage={page}
+          onPageChange={setPage}
+        />
       </div>
 
       {/* Create Modal */}

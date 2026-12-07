@@ -157,7 +157,7 @@ export function Layout() {
                   health.gateway ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
                 }`}
               />
-              {health.gateway ? 'Gateway :8080 OK' : 'Backend hors ligne'}
+              {health.gateway ? 'Gateway :8085 OK' : 'Backend hors ligne'}
             </span>
           </div>
 
@@ -188,7 +188,7 @@ export function Layout() {
           <p className="text-[11px] leading-relaxed text-slate-400">
             {mode === 'DEMO'
               ? 'Données synthétiques & JWT local persistés.'
-              : 'Appels REST Bearer JWT via API Gateway (:8080).'}
+              : 'Appels REST Bearer JWT via API Gateway (:8085).'}
           </p>
         </div>
       </aside>

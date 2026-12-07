@@ -13,9 +13,9 @@ export function NotificationsPage() {
     if (!q) return notifications;
     return notifications.filter(
       (n) =>
-        n.subject.toLowerCase().includes(q) ||
-        n.recipientEmail.toLowerCase().includes(q) ||
-        n.controlCode.toLowerCase().includes(q)
+        (n.subject ?? '').toLowerCase().includes(q) ||
+        (n.recipientEmail ?? '').toLowerCase().includes(q) ||
+        (n.controlCode ?? '').toLowerCase().includes(q)
     );
   }, [notifications, search]);
 
@@ -27,7 +27,7 @@ export function NotificationsPage() {
             Historique des Notifications
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Alertes asynchrones RabbitMQ (FindingCreatedEvent) consommées par notification-service (BF-NOT-01..04).
+            Alertes asynchrones Apache Kafka (NotificationEmailRequestedEvent) consommées par notification-service (BF-NOT-01..04).
           </p>
         </div>
 
@@ -38,7 +38,7 @@ export function NotificationsPage() {
           className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
         >
           <Mail className="h-4 w-4 text-indigo-600" />
-          Ouvrir MailHog UI (:8025)
+          Ouvrir Mailpit UI (:8025)
           <ExternalLink className="h-3.5 w-3.5" />
         </a>
       </div>
@@ -73,28 +73,30 @@ export function NotificationsPage() {
                   <SeverityBadge severity={n.severity} />
                   <StatusBadge status={n.status} />
                   <span className="font-mono text-xs text-slate-500">
-                    {n.controlCode}
+                    {n.controlCode ?? '—'}
                   </span>
                   <span className="text-xs text-slate-400">
-                    → {n.recipientEmail}
+                    → {n.recipientEmail ?? '—'}
                   </span>
                 </div>
                 <h3 className="text-sm font-semibold text-slate-900">
-                  {n.subject}
+                  {n.subject ?? 'Notification sans objet'}
                 </h3>
-                <p className="text-xs text-slate-600">{n.message}</p>
+                <p className="text-xs text-slate-600">{n.message ?? ''}</p>
               </div>
 
               <div className="flex flex-col sm:items-end gap-2 shrink-0 text-xs">
                 <span className="font-mono text-slate-400">
-                  {n.sentAt.replace('T', ' ').slice(0, 19)}
+                  {n.sentAt ? n.sentAt.replace('T', ' ').slice(0, 19) : '—'}
                 </span>
-                <Link
-                  to={`/findings/${n.findingId}`}
-                  className="font-semibold text-indigo-600 hover:underline"
-                >
-                  Voir Constat #{n.findingId} →
-                </Link>
+                {n.findingId != null && (
+                  <Link
+                    to={`/findings/${n.findingId}`}
+                    className="font-semibold text-indigo-600 hover:underline"
+                  >
+                    Voir Constat #{n.findingId} →
+                  </Link>
+                )}
               </div>
             </div>
           ))

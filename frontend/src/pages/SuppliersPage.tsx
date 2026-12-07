@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Building2,
@@ -12,7 +12,10 @@ import {
 import { useApp } from '../context/AppContext';
 import { StatusBadge } from '../components/Badge';
 import { Modal } from '../components/Modal';
+import { Pagination } from '../components/Pagination';
 import type { Supplier, SupplierRequest } from '../types/audit';
+
+const PAGE_SIZE = 15;
 
 const EMPTY_FORM: SupplierRequest = {
   name: '',
@@ -35,9 +38,12 @@ export function SuppliersPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [countryFilter, setCountryFilter] = useState('ALL');
+  const [page, setPage] = useState(1);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
+  const [confirmDeleteSupplier, setConfirmDeleteSupplier] = useState<Supplier | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [form, setForm] = useState<SupplierRequest>(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -60,6 +66,15 @@ export function SuppliersPage() {
       );
     });
   }, [suppliers, search, statusFilter, countryFilter]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, statusFilter, countryFilter]);
+
+  const paginatedSuppliers = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filteredSuppliers.slice(start, start + PAGE_SIZE);
+  }, [filteredSuppliers, page]);
 
   const openCreateModal = () => {
     setEditingSupplier(null);
@@ -129,16 +144,20 @@ export function SuppliersPage() {
     }
   };
 
-  const handleDelete = async (supplier: Supplier) => {
-    if (!window.confirm(`Supprimer le fournisseur "${supplier.name}" ?`)) return;
+  const handleConfirmDelete = async () => {
+    if (!confirmDeleteSupplier) return;
+    setDeleting(true);
     try {
-      await deleteSupplier(supplier.id);
-      notifyToast('success', `Fournisseur "${supplier.name}" supprimé.`);
+      await deleteSupplier(confirmDeleteSupplier.id);
+      notifyToast('success', `Fournisseur "${confirmDeleteSupplier.name}" supprimé.`);
+      setConfirmDeleteSupplier(null);
     } catch (err) {
       notifyToast(
         'error',
         err instanceof Error ? err.message : 'Erreur lors de la suppression'
       );
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -226,7 +245,7 @@ export function SuppliersPage() {
                   </td>
                 </tr>
               ) : (
-                filteredSuppliers.map((sup) => {
+                paginatedSuppliers.map((sup) => {
                   const txCount = transactions.filter(
                     (t) => t.supplierId === sup.id
                   ).length;
@@ -284,7 +303,7 @@ export function SuppliersPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleDelete(sup)}
+                            onClick={() => setConfirmDeleteSupplier(sup)}
                             title="Supprimer"
                             className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600 transition-colors"
                           >
@@ -299,7 +318,47 @@ export function SuppliersPage() {
             </tbody>
           </table>
         </div>
+        <Pagination
+          totalItems={filteredSuppliers.length}
+          pageSize={PAGE_SIZE}
+          currentPage={page}
+          onPageChange={setPage}
+        />
       </div>
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        open={confirmDeleteSupplier !== null}
+        onClose={() => !deleting && setConfirmDeleteSupplier(null)}
+        title="Confirmer la suppression"
+        subtitle="Cette action est irréversible."
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-slate-600">
+            Voulez-vous vraiment supprimer le fournisseur{' '}
+            <strong className="text-slate-900">{confirmDeleteSupplier?.name}</strong> (
+            <span className="font-mono text-xs">{confirmDeleteSupplier?.taxId}</span>) ?
+          </p>
+          <div className="flex justify-end gap-2.5 pt-2">
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => setConfirmDeleteSupplier(null)}
+              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              Annuler
+            </button>
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={handleConfirmDelete}
+              className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+            >
+              {deleting ? 'Suppression...' : 'Supprimer'}
+            </button>
+          </div>
+        </div>
+      </Modal>
 
       {/* Create / Edit Modal */}
       <Modal

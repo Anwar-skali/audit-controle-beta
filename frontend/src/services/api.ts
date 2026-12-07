@@ -77,6 +77,13 @@ async function requestJson<T>(
   return response.json() as Promise<T>;
 }
 
+function generateIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `idem-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+}
+
 export const backendApi = {
   // Authentication (Spring Security / JWT Gateway endpoint)
   login: (credentials: LoginCredentials) =>
@@ -89,7 +96,7 @@ export const backendApi = {
       true
     ),
 
-  // Check if backend Gateway is up
+  // Check if backend Gateway & microservices are up without downloading full tables
   async checkHealth(): Promise<{
     gateway: boolean;
     suppliers: boolean;
@@ -102,28 +109,36 @@ export const backendApi = {
       ? { Authorization: `Bearer ${session.token}` }
       : {};
 
-    const probe = async (url: string) => {
+    const probe = async (url: string, method: 'HEAD' | 'GET' = 'HEAD') => {
       try {
         const res = await fetch(url, {
+          method,
           headers,
           signal: AbortSignal.timeout(2000),
         });
-        // 200 or 401/403 means the service itself is reachable
-        return res.ok || res.status === 401 || res.status === 403;
+        // 2xx, 401, 403, or 405 means the service itself is reachable without transferring full payloads
+        return (
+          res.ok ||
+          res.status === 401 ||
+          res.status === 403 ||
+          res.status === 405
+        );
       } catch {
         return false;
       }
     };
 
-    const [suppliers, transactions, findings, notifications] = await Promise.all([
-      probe('/api/suppliers'),
-      probe('/api/transactions'),
-      probe('/api/findings'),
-      probe('/api/notifications'),
-    ]);
+    const [gatewayAuth, suppliers, transactions, findings, notifications] =
+      await Promise.all([
+        probe('/api/auth/me', 'GET'),
+        probe('/api/suppliers', 'HEAD'),
+        probe('/api/transactions', 'HEAD'),
+        probe('/api/findings', 'HEAD'),
+        probe('/api/notifications', 'HEAD'),
+      ]);
 
     return {
-      gateway: suppliers || transactions || findings,
+      gateway: gatewayAuth || suppliers || transactions || findings,
       suppliers,
       transactions,
       findings,
@@ -134,9 +149,12 @@ export const backendApi = {
   // Suppliers
   getSuppliers: () => requestJson<Supplier[]>('/api/suppliers'),
   getSupplierById: (id: number) => requestJson<Supplier>(`/api/suppliers/${id}`),
-  createSupplier: (payload: SupplierRequest) =>
+  createSupplier: (payload: SupplierRequest, idempotencyKey?: string) =>
     requestJson<Supplier>('/api/suppliers', {
       method: 'POST',
+      headers: {
+        idempotencyKey: idempotencyKey || generateIdempotencyKey(),
+      },
       body: JSON.stringify(payload),
     }),
   updateSupplier: (id: number, payload: SupplierRequest) =>
@@ -154,9 +172,12 @@ export const backendApi = {
     ),
   getTransactionDetails: (id: number) =>
     requestJson<TransactionDetail>(`/api/transactions/${id}/details`),
-  createTransaction: (payload: TransactionRequest) =>
+  createTransaction: (payload: TransactionRequest, idempotencyKey?: string) =>
     requestJson<Transaction>('/api/transactions', {
       method: 'POST',
+      headers: {
+        idempotencyKey: idempotencyKey || generateIdempotencyKey(),
+      },
       body: JSON.stringify(payload),
     }),
   updateTransaction: (id: number, payload: TransactionRequest) =>
@@ -177,9 +198,12 @@ export const backendApi = {
   },
   getFindingDetails: (id: number) =>
     requestJson<FindingDetail>(`/api/findings/${id}/details`),
-  createFinding: (payload: FindingRequest) =>
+  createFinding: (payload: FindingRequest, idempotencyKey?: string) =>
     requestJson<Finding>('/api/findings', {
       method: 'POST',
+      headers: {
+        idempotencyKey: idempotencyKey || generateIdempotencyKey(),
+      },
       body: JSON.stringify(payload),
     }),
   updateFinding: (id: number, payload: FindingRequest) =>

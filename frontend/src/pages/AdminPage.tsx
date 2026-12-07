@@ -42,11 +42,18 @@ export function AdminPage() {
   const jwtClaims = session?.token ? parseJwtPayload(session.token) : null;
 
   const services = [
-    { name: 'API Gateway', port: 8080, ok: health.gateway },
+    { name: 'API Gateway', port: 8085, ok: health.gateway },
     { name: 'Supplier Service', port: 8081, ok: health.suppliers },
     { name: 'Transaction Service', port: 8082, ok: health.transactions },
     { name: 'Finding Service', port: 8083, ok: health.findings },
     { name: 'Notification Service', port: 8084, ok: health.notifications },
+  ];
+
+  const infraEndpoints = [
+    { name: 'Eureka Discovery', port: 8761, href: 'http://localhost:8761' },
+    { name: 'Config Server', port: 8888, href: 'http://localhost:8888/actuator/health' },
+    { name: 'Kafka UI (KRaft)', port: 8090, href: 'http://localhost:8090' },
+    { name: 'Mailpit UI', port: 8025, href: 'http://localhost:8025' },
   ];
 
   return (
@@ -77,6 +84,22 @@ export function AdminPage() {
           >
             Tester les endpoints
           </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+          <span className="text-slate-500 font-medium">Infrastructure :</span>
+          {infraEndpoints.map((infra) => (
+            <a
+              key={infra.name}
+              href={infra.href}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+            >
+              <span>{infra.name}</span>
+              <span className="font-mono text-[11px] text-slate-500">:{infra.port}</span>
+            </a>
+          ))}
         </div>
       </div>
 
@@ -131,6 +154,22 @@ export function AdminPage() {
             </div>
           ))}
         </div>
+
+        <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+          <span className="text-slate-500 font-medium">Infrastructure :</span>
+          {infraEndpoints.map((infra) => (
+            <a
+              key={infra.name}
+              href={infra.href}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+            >
+              <span>{infra.name}</span>
+              <span className="font-mono text-[11px] text-slate-500">:{infra.port}</span>
+            </a>
+          ))}
+        </div>
       </div>
 
       {/* RBAC Matrix */}
@@ -154,6 +193,22 @@ export function AdminPage() {
                 {r.permissions}
               </span>
             </div>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+          <span className="text-slate-500 font-medium">Infrastructure :</span>
+          {infraEndpoints.map((infra) => (
+            <a
+              key={infra.name}
+              href={infra.href}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+            >
+              <span>{infra.name}</span>
+              <span className="font-mono text-[11px] text-slate-500">:{infra.port}</span>
+            </a>
           ))}
         </div>
       </div>
@@ -223,6 +278,22 @@ export function AdminPage() {
               ))}
             </tbody>
           </table>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+          <span className="text-slate-500 font-medium">Infrastructure :</span>
+          {infraEndpoints.map((infra) => (
+            <a
+              key={infra.name}
+              href={infra.href}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+            >
+              <span>{infra.name}</span>
+              <span className="font-mono text-[11px] text-slate-500">:{infra.port}</span>
+            </a>
+          ))}
         </div>
       </div>
     </div>

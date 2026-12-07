@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -11,7 +11,10 @@ import {
 import { useApp } from '../context/AppContext';
 import { SeverityBadge, StatusBadge } from '../components/Badge';
 import { Modal } from '../components/Modal';
+import { Pagination } from '../components/Pagination';
 import type { FindingRequest, Severity } from '../types/audit';
+
+const PAGE_SIZE = 15;
 
 export function FindingsPage() {
   const {
@@ -35,6 +38,7 @@ export function FindingsPage() {
   const [search, setSearch] = useState('');
   const [severityFilter, setSeverityFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [page, setPage] = useState(1);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState<FindingRequest>({
@@ -62,6 +66,15 @@ export function FindingsPage() {
       );
     });
   }, [findings, severityFilter, statusFilter, search, txMap, supMap]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, severityFilter, statusFilter]);
+
+  const paginatedFindings = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filtered.slice(start, start + PAGE_SIZE);
+  }, [filtered, page]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,7 +110,17 @@ export function FindingsPage() {
 
         <button
           type="button"
-          onClick={() => setModalOpen(true)}
+          onClick={() => {
+            setForm({
+              transactionId: transactions[0]?.id || 101,
+              controlCode: 'CTL-MANUEL-01',
+              severity: 'HIGH',
+              description: '',
+              status: 'OPEN',
+            });
+            setFormError(null);
+            setModalOpen(true);
+          }}
           className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
         >
           <Plus className="h-4 w-4" />
@@ -152,7 +175,7 @@ export function FindingsPage() {
             Aucun constat ne correspond aux critères sélectionnés.
           </div>
         ) : (
-          filtered.map((f) => {
+          paginatedFindings.map((f) => {
             const tx = txMap.get(f.transactionId);
             const sup = tx ? supMap.get(tx.supplierId) : undefined;
             const meta = workflowMeta[f.id];
@@ -226,6 +249,17 @@ export function FindingsPage() {
           })
         )}
       </div>
+
+      {filtered.length > PAGE_SIZE && (
+        <div className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
+          <Pagination
+            totalItems={filtered.length}
+            pageSize={PAGE_SIZE}
+            currentPage={page}
+            onPageChange={setPage}
+          />
+        </div>
+      )}
 
       {/* Create Finding Modal */}
       <Modal

@@ -1,4 +1,6 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { AppProvider } from './context/AppContext';
 import { Layout } from './components/Layout';
 import { ProtectedRoute, RequireRole } from './components/RouteGuards';
@@ -6,19 +8,45 @@ import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { SuppliersPage } from './pages/SuppliersPage';
 import { TransactionsPage } from './pages/TransactionsPage';
-import { TransactionDetailPage } from './pages/TransactionDetailPage';
-import { ControlsPage } from './pages/ControlsPage';
 import { FindingsPage } from './pages/FindingsPage';
-import { FindingDetailPage } from './pages/FindingDetailPage';
-import { SupervisorBiPage } from './pages/SupervisorBiPage';
 import { NotificationsPage } from './pages/NotificationsPage';
-import { AdminPage } from './pages/AdminPage';
+
+const TransactionDetailPage = lazy(() =>
+  import('./pages/TransactionDetailPage').then((m) => ({
+    default: m.TransactionDetailPage,
+  }))
+);
+const ControlsPage = lazy(() =>
+  import('./pages/ControlsPage').then((m) => ({ default: m.ControlsPage }))
+);
+const FindingDetailPage = lazy(() =>
+  import('./pages/FindingDetailPage').then((m) => ({ default: m.FindingDetailPage }))
+);
+const SupervisorBiPage = lazy(() =>
+  import('./pages/SupervisorBiPage').then((m) => ({ default: m.SupervisorBiPage }))
+);
+const AdminPage = lazy(() =>
+  import('./pages/AdminPage').then((m) => ({ default: m.AdminPage }))
+);
+
+function PageLoader() {
+  return (
+    <div className="flex min-h-[40vh] items-center justify-center">
+      <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-medium text-slate-600 shadow-xs">
+        <span className="h-4 w-4 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />
+        Chargement du module...
+      </div>
+    </div>
+  );
+}
 
 export function App() {
   return (
-    <AppProvider>
-      <BrowserRouter>
-        <Routes>
+    <ErrorBoundary>
+      <AppProvider>
+        <BrowserRouter>
+        <Suspense fallback={<PageLoader />}>
+          <Routes>
           <Route path="/login" element={<LoginPage />} />
 
           <Route element={<ProtectedRoute />}>
@@ -94,8 +122,10 @@ export function App() {
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
       </BrowserRouter>
     </AppProvider>
+    </ErrorBoundary>
   );
 }
 

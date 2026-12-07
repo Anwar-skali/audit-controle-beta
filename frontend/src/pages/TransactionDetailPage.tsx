@@ -242,7 +242,7 @@ export function TransactionDetailPage() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={`Créer un constat sur ${detail.reference}`}
-        subtitle="Publie automatiquement un événement FindingCreated (RabbitMQ V5)"
+        subtitle="Publie automatiquement un événement FindingCreated (Apache Kafka V7)"
       >
         <form onSubmit={handleCreateFinding} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">

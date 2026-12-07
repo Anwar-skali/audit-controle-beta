@@ -106,7 +106,7 @@ export function LoginPage() {
             <p className="text-[11px] text-slate-300 leading-relaxed">
               {mode === 'DEMO'
                 ? 'Génère un jeton JWT local (HS256 structuré) avec expiration et contrôle RBAC.'
-                : `Envoie POST /api/auth/login vers API Gateway (:8080 · ${
+                : `Envoie POST /api/auth/login vers API Gateway (:8085 · ${
                     health.gateway ? 'En ligne' : 'Hors ligne'
                   }) et attache Bearer JWT.`}
             </p>
