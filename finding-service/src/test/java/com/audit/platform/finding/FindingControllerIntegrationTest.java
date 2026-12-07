@@ -10,7 +10,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import com.audit.platform.finding.messaging.NotificationPublisher;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -45,7 +45,7 @@ class FindingControllerIntegrationTest {
     private TransactionClient transactionClient;
 
     @MockBean
-    private RabbitTemplate rabbitTemplate;
+    private NotificationPublisher notificationPublisher;
 
     @BeforeEach
     void cleanUp() {
@@ -80,6 +80,38 @@ class FindingControllerIntegrationTest {
                 .andExpect(jsonPath("$.description").value("Montant de la facture supérieur au plafond autorisé"))
                 .andExpect(jsonPath("$.status").value("OPEN"))
                 .andExpect(jsonPath("$.createdAt").isNotEmpty());
+    }
+
+    @Test
+    @DisplayName("POST /api/findings - Jalon V6: Idempotent replay with idempotencyKey creates no duplicate")
+    void createFinding_IdempotencyKey_Success() throws Exception {
+        FindingRequestDTO request = FindingRequestDTO.builder()
+                .transactionId(101L)
+                .controlCode("CTRL_DUP_INV")
+                .severity("CRITICAL")
+                .description("Constat avec clé d'idempotence")
+                .status("OPEN")
+                .build();
+
+        mockMvc.perform(post("/api/findings")
+                        .header("idempotencyKey", "KEY-TEST-12345")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.idempotencyKey").value("KEY-TEST-12345"));
+
+        long countAfterFirst = findingRepository.count();
+
+        // 2ème appel identique avec la même clé d'idempotence
+        mockMvc.perform(post("/api/findings")
+                        .header("idempotencyKey", "KEY-TEST-12345")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.idempotencyKey").value("KEY-TEST-12345"));
+
+        org.assertj.core.api.Assertions.assertThat(findingRepository.count()).isEqualTo(countAfterFirst);
     }
 
     @Test

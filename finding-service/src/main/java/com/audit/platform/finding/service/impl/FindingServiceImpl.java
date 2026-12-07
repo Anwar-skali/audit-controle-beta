@@ -6,8 +6,8 @@ import com.audit.platform.finding.dto.external.TransactionResponseDTO;
 import com.audit.platform.finding.dto.request.FindingRequestDTO;
 import com.audit.platform.finding.dto.response.FindingDetailResponseDTO;
 import com.audit.platform.finding.dto.response.FindingResponseDTO;
+import com.audit.platform.finding.messaging.NotificationPublisher;
 import com.audit.platform.finding.entity.Finding;
-import com.audit.platform.finding.event.FindingCreatedEvent;
 import com.audit.platform.finding.exception.ResourceNotFoundException;
 import com.audit.platform.finding.mapper.FindingMapper;
 import com.audit.platform.finding.repository.FindingRepository;
@@ -17,12 +17,12 @@ import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.retry.annotation.Retry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -33,27 +33,37 @@ public class FindingServiceImpl implements FindingService {
     private final FindingRepository findingRepository;
     private final FindingMapper findingMapper;
     private final TransactionClient transactionClient;
-    private final RabbitTemplate rabbitTemplate;
-
-    @Value("${audit.rabbitmq.exchange:audit.events.exchange}")
-    private String exchange;
-
-    @Value("${audit.rabbitmq.routingkey:audit.finding.created}")
-    private String routingKey;
+    private final NotificationPublisher notificationPublisher;
 
     @Override
     public FindingResponseDTO createFinding(FindingRequestDTO request) {
-        log.info("Creating new finding for transactionId: {}, controlCode: {}",
-                request.getTransactionId(), request.getControlCode());
+        return createFinding(request, null);
+    }
+
+    @Override
+    public FindingResponseDTO createFinding(FindingRequestDTO request, String idempotencyKey) {
+        log.info("Creating new finding for transactionId: {}, controlCode: {}, idempotencyKey: {}",
+                request.getTransactionId(), request.getControlCode(), idempotencyKey);
+
+        // Jalon V6: Contrôle d'idempotence via en-tête idempotencyKey
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            java.util.Optional<Finding> existing = findingRepository.findByIdempotencyKey(idempotencyKey);
+            if (existing.isPresent()) {
+                log.info("[Idempotence V6] Constat déjà traité pour la clé '{}'. Renvoi du constat #{}",
+                        idempotencyKey, existing.get().getId());
+                return findingMapper.toResponseDTO(existing.get());
+            }
+        }
 
         // Jalon V4: Synchronous OpenFeign validation of remote transactionId
         validateRemoteTransaction(request.getTransactionId());
 
         Finding finding = findingMapper.toEntity(request);
+        finding.setIdempotencyKey(idempotencyKey != null && !idempotencyKey.isBlank() ? idempotencyKey : UUID.randomUUID().toString());
         Finding savedFinding = findingRepository.save(finding);
 
-        // Jalon V5: Asynchronous event publication to RabbitMQ
-        publishFindingCreatedEvent(savedFinding);
+        // Jalon V7: Asynchronous event publication to Kafka (avec idempotencyKey comme correlationId)
+        publishFindingNotificationKafka(savedFinding);
 
         log.info("Finding created successfully with id: {}", savedFinding.getId());
         return findingMapper.toResponseDTO(savedFinding);
@@ -182,28 +192,33 @@ public class FindingServiceImpl implements FindingService {
                 .build();
     }
 
-    private void publishFindingCreatedEvent(Finding finding) {
-        if (rabbitTemplate == null) {
-            log.debug("RabbitTemplate not available, skipping event publication");
+    private void publishFindingNotificationKafka(Finding finding) {
+        if (notificationPublisher == null) {
+            log.debug("NotificationPublisher not available, skipping event publication");
             return;
         }
 
         try {
-            FindingCreatedEvent event = FindingCreatedEvent.builder()
-                    .findingId(finding.getId())
-                    .transactionId(finding.getTransactionId())
-                    .controlCode(finding.getControlCode())
-                    .severity(finding.getSeverity())
-                    .description(finding.getDescription())
-                    .status(finding.getStatus())
-                    .createdAt(finding.getCreatedAt())
-                    .build();
-
-            rabbitTemplate.convertAndSend(exchange, routingKey, event);
-            log.info("Published FindingCreatedEvent to exchange '{}' with routingKey '{}' for findingId: {}",
-                    exchange, routingKey, finding.getId());
+            String email = "CRITICAL".equalsIgnoreCase(finding.getSeverity())
+                    ? "responsable-audit@audit-platform.internal"
+                    : "auditor@audit-platform.internal";
+            String sujet = String.format("[ALERTE AUDIT %s] Nouveau Constat #%d - Contrôle %s",
+                    finding.getSeverity(), finding.getId(), finding.getControlCode());
+            String contenu = String.format("Alerte audit : Constat #%d détecté pour la transaction #%d. Sévérité : %s. Description : %s",
+                    finding.getId(), finding.getTransactionId(), finding.getSeverity(), finding.getDescription());
+            String correlationId = finding.getIdempotencyKey() != null ? finding.getIdempotencyKey() : UUID.randomUUID().toString();
+            notificationPublisher.envoyer(
+                    finding.getId(),
+                    finding.getTransactionId(),
+                    finding.getControlCode(),
+                    finding.getSeverity(),
+                    correlationId,
+                    email,
+                    sujet,
+                    contenu);
+            log.info("Requested Kafka notification publication for findingId: {}", finding.getId());
         } catch (Exception e) {
-            log.warn("Failed to publish FindingCreatedEvent to RabbitMQ (non-blocking): {}", e.getMessage());
+            log.warn("Failed to publish Kafka notification (non-blocking): {}", e.getMessage());
         }
     }
 }

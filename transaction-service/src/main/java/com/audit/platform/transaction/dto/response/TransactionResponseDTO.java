@@ -21,5 +21,6 @@ public class TransactionResponseDTO {
     private LocalDateTime transactionDate;
     private String createdBy;
     private String status;
+    private String idempotencyKey;
 }
 

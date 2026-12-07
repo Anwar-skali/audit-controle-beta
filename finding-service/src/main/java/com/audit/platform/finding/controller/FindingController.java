@@ -23,9 +23,13 @@ public class FindingController {
 
     @PostMapping
     public ResponseEntity<FindingResponseDTO> createFinding(
+            @RequestHeader(value = "idempotencyKey", required = false) String idempotencyKeyHeader,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKeyHyphen,
             @Valid @RequestBody FindingRequestDTO request) {
-        log.info("REST request to create Finding for transactionId: {}", request.getTransactionId());
-        FindingResponseDTO response = findingService.createFinding(request);
+        String idempotencyKey = idempotencyKeyHeader != null ? idempotencyKeyHeader : idempotencyKeyHyphen;
+        log.info("REST request to create Finding for transactionId: {}, idempotencyKey: {}",
+                request.getTransactionId(), idempotencyKey);
+        FindingResponseDTO response = findingService.createFinding(request, idempotencyKey);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 

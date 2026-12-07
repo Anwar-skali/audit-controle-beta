@@ -10,6 +10,8 @@ public interface TransactionService {
 
     TransactionResponseDTO createTransaction(TransactionRequestDTO request);
 
+    TransactionResponseDTO createTransaction(TransactionRequestDTO request, String idempotencyKey);
+
     TransactionResponseDTO getTransactionById(Long id);
 
     TransactionDetailResponseDTO getTransactionDetails(Long id);

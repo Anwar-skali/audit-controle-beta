@@ -33,7 +33,23 @@ public class TransactionServiceImpl implements TransactionService {
 
     @Override
     public TransactionResponseDTO createTransaction(TransactionRequestDTO request) {
-        log.info("Creating new transaction with reference: {}", request.getReference());
+        return createTransaction(request, null);
+    }
+
+    @Override
+    public TransactionResponseDTO createTransaction(TransactionRequestDTO request, String idempotencyKey) {
+        log.info("Creating new transaction with reference: {}, idempotencyKey: {}",
+                request.getReference(), idempotencyKey);
+
+        // Jalon V6: Contrôle d'idempotence via en-tête idempotencyKey
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            java.util.Optional<Transaction> existing = transactionRepository.findByIdempotencyKey(idempotencyKey);
+            if (existing.isPresent()) {
+                log.info("[Idempotence V6] Transaction déjà traitée pour la clé '{}'. Renvoi de la transaction #{}",
+                        idempotencyKey, existing.get().getId());
+                return transactionMapper.toResponseDTO(existing.get());
+            }
+        }
 
         // Jalon V6: Idempotence check on reference
         if (transactionRepository.existsByReference(request.getReference())) {
@@ -45,6 +61,7 @@ public class TransactionServiceImpl implements TransactionService {
         validateRemoteSupplier(request.getSupplierId());
 
         Transaction transaction = transactionMapper.toEntity(request);
+        transaction.setIdempotencyKey(idempotencyKey != null && !idempotencyKey.isBlank() ? idempotencyKey : java.util.UUID.randomUUID().toString());
         Transaction savedTransaction = transactionRepository.save(transaction);
 
         log.info("Transaction created successfully with id: {}", savedTransaction.getId());

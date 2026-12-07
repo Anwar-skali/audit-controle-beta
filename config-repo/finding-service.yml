@@ -17,18 +17,21 @@ spring:
       hibernate:
         format_sql: true
         dialect: org.hibernate.dialect.PostgreSQLDialect
-  rabbitmq:
-    host: ${RABBITMQ_HOST:localhost}
-    port: ${RABBITMQ_PORT:5672}
-    username: ${RABBITMQ_USER:guest}
-    password: ${RABBITMQ_PASSWORD:guest}
 
-# Paramètres AMQP métier pour la publication des constats d'audit
-audit:
-  rabbitmq:
-    exchange: audit.events.exchange
-    queue: audit.findings.queue
-    routingkey: audit.finding.created
+  # Jalon V7 : Configuration Kafka Producteur (KRaft)
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+
+app:
+  kafka:
+    topic:
+      notification: notification.email.requested
 
 # Jalon V6 : Configuration Resilience4j Circuit Breaker & Retry
 resilience4j:
@@ -56,4 +59,3 @@ management:
   endpoint:
     health:
       show-details: always
-

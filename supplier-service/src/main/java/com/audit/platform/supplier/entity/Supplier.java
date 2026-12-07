@@ -33,6 +33,12 @@ public class Supplier {
     @Column(nullable = false, length = 30)
     private String status;
 
+    /**
+     * Clé d'idempotence (Jalon V6) pour empêcher tout doublon de tiers lors de rejeux réseau.
+     */
+    @Column(name = "idempotency_key", length = 100, unique = true)
+    private String idempotencyKey;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

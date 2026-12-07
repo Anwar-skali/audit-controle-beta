@@ -10,6 +10,8 @@ public interface FindingService {
 
     FindingResponseDTO createFinding(FindingRequestDTO request);
 
+    FindingResponseDTO createFinding(FindingRequestDTO request, String idempotencyKey);
+
     FindingResponseDTO getFindingById(Long id);
 
     FindingDetailResponseDTO getFindingDetails(Long id);

@@ -19,7 +19,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import com.audit.platform.finding.messaging.NotificationPublisher;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -45,7 +45,7 @@ class FindingServiceTest {
     private TransactionClient transactionClient;
 
     @Mock
-    private RabbitTemplate rabbitTemplate;
+    private NotificationPublisher notificationPublisher;
 
     @InjectMocks
     private FindingServiceImpl findingService;

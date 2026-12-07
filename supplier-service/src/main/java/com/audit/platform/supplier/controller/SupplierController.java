@@ -22,9 +22,12 @@ public class SupplierController {
 
     @PostMapping
     public ResponseEntity<SupplierResponseDTO> createSupplier(
+            @RequestHeader(value = "idempotencyKey", required = false) String idempotencyKeyHeader,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKeyHyphen,
             @Valid @RequestBody SupplierRequestDTO request) {
-        log.info("REST request to create Supplier: {}", request.getName());
-        SupplierResponseDTO response = supplierService.createSupplier(request);
+        String idempotencyKey = idempotencyKeyHeader != null ? idempotencyKeyHeader : idempotencyKeyHyphen;
+        log.info("REST request to create Supplier: {}, idempotencyKey: {}", request.getName(), idempotencyKey);
+        SupplierResponseDTO response = supplierService.createSupplier(request, idempotencyKey);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 

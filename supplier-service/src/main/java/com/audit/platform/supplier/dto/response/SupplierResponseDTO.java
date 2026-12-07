@@ -17,6 +17,7 @@ public class SupplierResponseDTO {
     private String country;
     private String bankAccount;
     private String status;
+    private String idempotencyKey;
     private LocalDateTime createdAt;
 }
 

@@ -4,11 +4,6 @@ server:
 spring:
   application:
     name: notification-service
-  rabbitmq:
-    host: ${RABBITMQ_HOST:localhost}
-    port: ${RABBITMQ_PORT:5672}
-    username: ${RABBITMQ_USER:guest}
-    password: ${RABBITMQ_PASSWORD:guest}
   mail:
     host: ${MAIL_HOST:localhost}
     port: ${MAIL_PORT:1025}
@@ -20,11 +15,28 @@ spring:
           starttls:
             enable: false
 
+  # Jalon V7 : Configuration Kafka Consommateur (KRaft)
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: notification-service-group
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      properties:
+        spring.json.use.type.headers: false
+        spring.json.value.default.type: com.audit.platform.notification.messaging.event.NotificationEmailRequestedEvent
+        spring.json.trusted.packages: "*"
+    listener:
+      ack-mode: record
+
+app:
+  kafka:
+    topic:
+      notification: notification.email.requested
+
 audit:
-  rabbitmq:
-    exchange: audit.events.exchange
-    queue: audit.findings.queue
-    routingkey: audit.finding.created
   notification:
     from-email: no-reply@audit-platform.internal
     default-auditor-email: auditor@audit-platform.internal
@@ -37,4 +49,3 @@ management:
   endpoint:
     health:
       show-details: always
-

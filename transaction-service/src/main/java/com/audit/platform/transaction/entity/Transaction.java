@@ -48,6 +48,12 @@ public class Transaction {
     @Column(nullable = false, length = 30)
     private String status;
 
+    /**
+     * Clé d'idempotence (Jalon V6) pour empêcher tout doublon de transaction lors de rejeux réseau.
+     */
+    @Column(name = "idempotency_key", length = 100, unique = true)
+    private String idempotencyKey;
+
     @PrePersist
     public void prePersist() {
         if (this.transactionDate == null) {

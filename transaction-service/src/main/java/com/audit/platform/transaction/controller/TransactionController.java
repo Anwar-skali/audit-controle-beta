@@ -23,9 +23,13 @@ public class TransactionController {
 
     @PostMapping
     public ResponseEntity<TransactionResponseDTO> createTransaction(
+            @RequestHeader(value = "idempotencyKey", required = false) String idempotencyKeyHeader,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKeyHyphen,
             @Valid @RequestBody TransactionRequestDTO request) {
-        log.info("REST request to create Transaction with reference: {}", request.getReference());
-        TransactionResponseDTO response = transactionService.createTransaction(request);
+        String idempotencyKey = idempotencyKeyHeader != null ? idempotencyKeyHeader : idempotencyKeyHyphen;
+        log.info("REST request to create Transaction with reference: {}, idempotencyKey: {}",
+                request.getReference(), idempotencyKey);
+        TransactionResponseDTO response = transactionService.createTransaction(request, idempotencyKey);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 

@@ -9,6 +9,8 @@ public interface SupplierService {
 
     SupplierResponseDTO createSupplier(SupplierRequestDTO request);
 
+    SupplierResponseDTO createSupplier(SupplierRequestDTO request, String idempotencyKey);
+
     SupplierResponseDTO getSupplierById(Long id);
 
     List<SupplierResponseDTO> getAllSuppliers();

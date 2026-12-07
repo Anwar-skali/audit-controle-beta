@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: ${PORT:8085}
 
 spring:
   application:
@@ -10,6 +10,20 @@ spring:
       port: ${REDIS_PORT:6379}
   cloud:
     gateway:
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins:
+              - "http://localhost:5173"
+              - "http://127.0.0.1:5173"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+            allowCredentials: true
       discovery:
         locator:
           enabled: false
@@ -17,9 +31,8 @@ spring:
         - id: supplier-service-route
           uri: lb://supplier-service
           predicates:
-            - Path=/api/suppliers/**
+            - Path=/api/suppliers/**, /suppliers/**
           filters:
-            - StripPrefix=1
             - name: RequestRateLimiter
               args:
                 redis-rate-limiter.replenishRate: 10
@@ -29,9 +42,8 @@ spring:
         - id: transaction-service-route
           uri: lb://transaction-service
           predicates:
-            - Path=/api/transactions/**
+            - Path=/api/transactions/**, /transactions/**
           filters:
-            - StripPrefix=1
             - name: RequestRateLimiter
               args:
                 redis-rate-limiter.replenishRate: 10
@@ -41,14 +53,18 @@ spring:
         - id: finding-service-route
           uri: lb://finding-service
           predicates:
-            - Path=/api/findings/**
+            - Path=/api/findings/**, /findings/**
           filters:
-            - StripPrefix=1
             - name: RequestRateLimiter
               args:
                 redis-rate-limiter.replenishRate: 10
                 redis-rate-limiter.burstCapacity: 20
                 key-resolver: "#{@ipKeyResolver}"
+
+        - id: notification-service-route
+          uri: lb://notification-service
+          predicates:
+            - Path=/api/notifications/**, /notifications/**
 
 management:
   endpoints:
@@ -58,4 +74,3 @@ management:
   endpoint:
     health:
       show-details: always
-

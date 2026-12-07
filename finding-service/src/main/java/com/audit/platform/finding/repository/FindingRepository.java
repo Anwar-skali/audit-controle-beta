@@ -16,5 +16,9 @@ public interface FindingRepository extends JpaRepository<Finding, Long> {
     List<Finding> findBySeverity(String severity);
 
     List<Finding> findByStatus(String status);
+
+    java.util.Optional<Finding> findByIdempotencyKey(String idempotencyKey);
+
+    boolean existsByIdempotencyKey(String idempotencyKey);
 }
 

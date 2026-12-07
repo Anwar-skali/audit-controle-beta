@@ -17,5 +17,9 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     boolean existsByReferenceAndIdNot(String reference, Long id);
 
     List<Transaction> findBySupplierId(Long supplierId);
+
+    Optional<Transaction> findByIdempotencyKey(String idempotencyKey);
+
+    boolean existsByIdempotencyKey(String idempotencyKey);
 }
 

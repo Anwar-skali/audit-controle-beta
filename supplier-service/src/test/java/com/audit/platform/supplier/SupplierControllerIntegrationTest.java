@@ -61,6 +61,38 @@ class SupplierControllerIntegrationTest {
     }
 
     @Test
+    @DisplayName("POST /api/suppliers - Jalon V6: Idempotent replay with idempotencyKey creates no duplicate")
+    void createSupplier_IdempotencyKey_Success() throws Exception {
+        SupplierRequestDTO request = SupplierRequestDTO.builder()
+                .name("Idempotent Supplier SARL")
+                .taxId("TAX-IDEMP-001")
+                .country("Morocco")
+                .bankAccount("BMCE-001")
+                .status("ACTIVE")
+                .build();
+
+        mockMvc.perform(post("/api/suppliers")
+                        .header("idempotencyKey", "KEY-SUP-777")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.idempotencyKey").value("KEY-SUP-777"));
+
+        long countAfterFirst = supplierRepository.count();
+
+        // 2ème appel identique avec la même clé d'idempotence
+        mockMvc.perform(post("/api/suppliers")
+                        .header("idempotencyKey", "KEY-SUP-777")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.idempotencyKey").value("KEY-SUP-777"));
+
+        org.assertj.core.api.Assertions.assertThat(supplierRepository.count()).isEqualTo(countAfterFirst);
+    }
+
+    @Test
     @DisplayName("POST /api/suppliers - Should return 400 when validation fails")
     void createSupplier_ValidationError() throws Exception {
         SupplierRequestDTO request = SupplierRequestDTO.builder()

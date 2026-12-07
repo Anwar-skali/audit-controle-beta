@@ -26,7 +26,22 @@ public class SupplierServiceImpl implements SupplierService {
 
     @Override
     public SupplierResponseDTO createSupplier(SupplierRequestDTO request) {
-        log.info("Creating new supplier with taxId: {}", request.getTaxId());
+        return createSupplier(request, null);
+    }
+
+    @Override
+    public SupplierResponseDTO createSupplier(SupplierRequestDTO request, String idempotencyKey) {
+        log.info("Creating new supplier with taxId: {}, idempotencyKey: {}", request.getTaxId(), idempotencyKey);
+
+        // Jalon V6: Contrôle d'idempotence via en-tête idempotencyKey
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            java.util.Optional<Supplier> existing = supplierRepository.findByIdempotencyKey(idempotencyKey);
+            if (existing.isPresent()) {
+                log.info("[Idempotence V6] Fournisseur déjà traité pour la clé '{}'. Renvoi du fournisseur #{}",
+                        idempotencyKey, existing.get().getId());
+                return supplierMapper.toResponseDTO(existing.get());
+            }
+        }
 
         if (supplierRepository.existsByTaxId(request.getTaxId())) {
             throw new DuplicateResourceException(
@@ -34,6 +49,7 @@ public class SupplierServiceImpl implements SupplierService {
         }
 
         Supplier supplier = supplierMapper.toEntity(request);
+        supplier.setIdempotencyKey(idempotencyKey != null && !idempotencyKey.isBlank() ? idempotencyKey : java.util.UUID.randomUUID().toString());
         Supplier savedSupplier = supplierRepository.save(supplier);
 
         log.info("Supplier created successfully with id: {}", savedSupplier.getId());

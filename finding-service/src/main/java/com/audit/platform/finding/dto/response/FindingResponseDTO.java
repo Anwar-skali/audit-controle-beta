@@ -17,6 +17,7 @@ public class FindingResponseDTO {
     private String severity;
     private String description;
     private String status;
+    private String idempotencyKey;
     private LocalDateTime createdAt;
 }
 

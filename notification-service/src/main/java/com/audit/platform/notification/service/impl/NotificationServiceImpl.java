@@ -1,8 +1,10 @@
 package com.audit.platform.notification.service.impl;
 
+import com.audit.platform.notification.dto.NotificationEmailDto;
 import com.audit.platform.notification.dto.NotificationResponseDTO;
 import com.audit.platform.notification.event.FindingCreatedEvent;
 import com.audit.platform.notification.mail.EmailService;
+import com.audit.platform.notification.messaging.event.NotificationEmailRequestedEvent;
 import com.audit.platform.notification.model.Notification;
 import com.audit.platform.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
@@ -11,7 +13,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -31,6 +33,57 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Value("${audit.notification.default-auditor-email:auditor@audit-platform.internal}")
     private String defaultAuditorEmail;
+
+    @Override
+    public void envoyerEmail(NotificationEmailDto dto) {
+        envoyerEmail(dto, null);
+    }
+
+    @Override
+    public void envoyerEmail(NotificationEmailDto dto, NotificationEmailRequestedEvent event) {
+        log.info("Sending email via SMTP to: {}, subject: {}", dto.email(), dto.sujet());
+        boolean emailSent = emailService.sendEmail(fromEmail, dto.email(), dto.sujet(), dto.contenu());
+
+        Long notifId = idSequence.getAndIncrement();
+        Notification notification = Notification.builder()
+                .id(notifId)
+                .findingId(event != null ? event.findingId() : null)
+                .transactionId(event != null ? event.transactionId() : null)
+                .controlCode(event != null && event.controlCode() != null ? event.controlCode() : "CTL-AUDIT")
+                .severity(event != null && event.severity() != null ? event.severity() : "MEDIUM")
+                .recipientEmail(dto.email())
+                .subject(dto.sujet())
+                .message(dto.contenu())
+                .status(emailSent ? "SENT" : "SIMULATED")
+                .sentAt(LocalDateTime.now())
+                .build();
+
+        notifications.put(notifId, notification);
+        log.info("Notification stored successfully with id: {} (findingId={})", notifId, notification.getFindingId());
+    }
+
+    @Override
+    public void seedNotification(NotificationResponseDTO seed) {
+        Long notifId = idSequence.getAndIncrement();
+        Notification notification = Notification.builder()
+                .id(notifId)
+                .findingId(seed.getFindingId())
+                .transactionId(seed.getTransactionId())
+                .controlCode(seed.getControlCode())
+                .severity(seed.getSeverity())
+                .recipientEmail(seed.getRecipientEmail())
+                .subject(seed.getSubject())
+                .message(seed.getMessage())
+                .status(seed.getStatus() != null ? seed.getStatus() : "SENT")
+                .sentAt(seed.getSentAt() != null ? seed.getSentAt() : LocalDateTime.now())
+                .build();
+        notifications.put(notifId, notification);
+    }
+
+    @Override
+    public long countNotifications() {
+        return notifications.size();
+    }
 
     @Override
     public NotificationResponseDTO processFindingEvent(FindingCreatedEvent event) {
@@ -77,6 +130,7 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     public List<NotificationResponseDTO> getAllNotifications() {
         return notifications.values().stream()
+                .sorted(Comparator.comparing(Notification::getSentAt, Comparator.nullsLast(Comparator.reverseOrder())))
                 .map(this::mapToDTO)
                 .collect(Collectors.toList());
     }
@@ -85,6 +139,7 @@ public class NotificationServiceImpl implements NotificationService {
     public List<NotificationResponseDTO> getNotificationsByFindingId(Long findingId) {
         return notifications.values().stream()
                 .filter(n -> findingId.equals(n.getFindingId()))
+                .sorted(Comparator.comparing(Notification::getSentAt, Comparator.nullsLast(Comparator.reverseOrder())))
                 .map(this::mapToDTO)
                 .collect(Collectors.toList());
     }
@@ -100,8 +155,8 @@ public class NotificationServiceImpl implements NotificationService {
                 .id(n.getId())
                 .findingId(n.getFindingId())
                 .transactionId(n.getTransactionId())
-                .controlCode(n.getControlCode())
-                .severity(n.getSeverity())
+                .controlCode(n.getControlCode() != null ? n.getControlCode() : "")
+                .severity(n.getSeverity() != null ? n.getSeverity() : "MEDIUM")
                 .recipientEmail(n.getRecipientEmail())
                 .subject(n.getSubject())
                 .message(n.getMessage())
@@ -110,4 +165,3 @@ public class NotificationServiceImpl implements NotificationService {
                 .build();
     }
 }
-

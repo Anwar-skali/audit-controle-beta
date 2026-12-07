@@ -14,5 +14,9 @@ public interface SupplierRepository extends JpaRepository<Supplier, Long> {
     boolean existsByTaxId(String taxId);
 
     boolean existsByTaxIdAndIdNot(String taxId, Long id);
+
+    Optional<Supplier> findByIdempotencyKey(String idempotencyKey);
+
+    boolean existsByIdempotencyKey(String idempotencyKey);
 }
 

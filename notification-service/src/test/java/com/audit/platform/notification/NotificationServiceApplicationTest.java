@@ -1,8 +1,10 @@
 package com.audit.platform.notification;
 
+import com.audit.platform.notification.dto.NotificationEmailDto;
 import com.audit.platform.notification.dto.NotificationResponseDTO;
 import com.audit.platform.notification.event.FindingCreatedEvent;
 import com.audit.platform.notification.mail.EmailService;
+import com.audit.platform.notification.messaging.NotificationConsumer;
 import com.audit.platform.notification.service.NotificationService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,8 +30,11 @@ class NotificationServiceApplicationTest {
     @MockBean
     private EmailService emailService;
 
+    @MockBean
+    private NotificationConsumer notificationConsumer;
+
     @Test
-    @DisplayName("Context loads and processes FindingCreatedEvent into stored Notification (V5)")
+    @DisplayName("Context loads and processes FindingCreatedEvent into stored Notification")
     void contextLoads_AndProcessesEvent() {
         when(emailService.sendEmail(anyString(), anyString(), anyString(), anyString())).thenReturn(true);
 
@@ -53,5 +58,21 @@ class NotificationServiceApplicationTest {
         List<NotificationResponseDTO> list = notificationService.getAllNotifications();
         assertThat(list).isNotEmpty();
     }
-}
 
+    @Test
+    @DisplayName("Jalon V7: envoyerEmail processes NotificationEmailDto into stored Notification")
+    void envoyerEmail_Success() {
+        when(emailService.sendEmail(anyString(), anyString(), anyString(), anyString())).thenReturn(true);
+
+        NotificationEmailDto dto = new NotificationEmailDto(
+                "auditor@audit-platform.internal",
+                "[ALERTE AUDIT HIGH] Constat #1",
+                "Détail du constat"
+        );
+
+        notificationService.envoyerEmail(dto);
+
+        List<NotificationResponseDTO> list = notificationService.getAllNotifications();
+        assertThat(list).isNotEmpty();
+    }
+}

@@ -83,6 +83,40 @@ class TransactionControllerIntegrationTest {
     }
 
     @Test
+    @DisplayName("POST /api/transactions - Jalon V6: Idempotent replay with idempotencyKey creates no duplicate")
+    void createTransaction_IdempotencyKey_Success() throws Exception {
+        TransactionRequestDTO request = TransactionRequestDTO.builder()
+                .reference("TX-IDEMP-001")
+                .supplierId(100L)
+                .amount(new BigDecimal("1200.00"))
+                .currency("MAD")
+                .type("INVOICE")
+                .createdBy("auditor_test")
+                .status("PENDING")
+                .build();
+
+        mockMvc.perform(post("/api/transactions")
+                        .header("idempotencyKey", "KEY-TX-999")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.idempotencyKey").value("KEY-TX-999"));
+
+        long countAfterFirst = transactionRepository.count();
+
+        // 2ème appel identique avec la même clé d'idempotence
+        mockMvc.perform(post("/api/transactions")
+                        .header("idempotencyKey", "KEY-TX-999")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.idempotencyKey").value("KEY-TX-999"));
+
+        org.assertj.core.api.Assertions.assertThat(transactionRepository.count()).isEqualTo(countAfterFirst);
+    }
+
+    @Test
     @DisplayName("POST /api/transactions - Should return 400 when validation fails")
     void createTransaction_ValidationError() throws Exception {
         TransactionRequestDTO request = TransactionRequestDTO.builder()

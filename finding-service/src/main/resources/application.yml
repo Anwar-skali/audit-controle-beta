@@ -21,6 +21,21 @@ spring:
       hibernate:
         format_sql: true
 
+  # Jalon V7 : Configuration Kafka Producteur (KRaft)
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+
+app:
+  kafka:
+    topic:
+      notification: notification.email.requested
+
 eureka:
   client:
     enabled: true

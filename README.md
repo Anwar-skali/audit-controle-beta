@@ -2,7 +2,7 @@
 
 > **Projet académique — Architecture Microservices Java · Spring Boot 3 · Spring Cloud**  
 > Conforme au cahier des charges officiel et à la grille d'évaluation du professeur.  
-> **Jalons actuels implémentés : V0 (Conception), V1 (Métier & CRUD), V2 (Eureka), V3 (Gateway & Config), V4 (OpenFeign & Agrégation), V5 (RabbitMQ & Notifications) et V6 (Résilience & Idempotence) — 100% CONFORME À LA GRILLE (10/10 POINTS)**
+> **Jalons actuels implémentés : V0 (Conception), V1 (Métier & CRUD), V2 (Eureka), V3 (Gateway & Config), V4 (OpenFeign & Agrégation), V5 (RabbitMQ & Notifications), V6 (Résilience & Idempotence) et V7 (Migration Kafka KRaft & Kafka-UI) — 100% OPÉRATIONNEL & CONFORME**
 
 ---
 
@@ -524,12 +524,12 @@ pfa-5/
 | **Transaction Service** | `8082` | REST | Gestion des transactions financières auditées (`transaction_db`) |
 | **Finding Service** | `8083` | REST | Détection et gestion des constats d'audit (`finding_db`) |
 | **Notification Service** | `8084` | Worker | Consommateur d'événements AMQP et expéditeur des emails |
-| **PostgreSQL** | `5432` | SGBD | 3 bases de données logiques autonomes et isolées |
-| **RabbitMQ** | `5672` | AMQP | Broker de messages asynchrone (AMQP 0-9-1) |
-| **RabbitMQ Management**| `15672` | HTTP / UI | Console d'administration et surveillance des files |
+| **PostgreSQL** | `5434` (mappé vers `5432`) | SGBD | 3 bases de données logiques autonomes et isolées |
+| **Kafka Broker** | `9092` | TCP / KRaft | Broker distribué d'événements Apache Kafka en mode KRaft (V7) |
+| **Kafka UI** | `8090` | HTTP / UI | Console d'administration et surveillance des topics Kafka |
 | **Redis** | `6379` | Cache/K-V | Stockage en mémoire pour le Rate Limiting réactif de l'API Gateway |
-| **MailHog SMTP** | `1025` | SMTP | Réception des emails émis par le service de notification |
-| **MailHog UI** | `8025` | HTTP / UI | Interface Web de consultation des emails capturés pour démo |
+| **Mailpit SMTP** | `1025` | SMTP | Réception des emails émis par le service de notification |
+| **Mailpit UI** | `8025` | HTTP / UI | Interface Web de consultation des emails capturés pour démo |
 
 ---
 
@@ -634,7 +634,7 @@ Chaque requête de la collection intègre des tests JavaScript exécutés à la 
 
 ---
 
-## 10. État d'Avancement et Feuille de Route (Jalons V0 à V6)
+## 10. État d'Avancement et Feuille de Route (Jalons V0 à V7)
 
 | Jalon | Intitulé | Statut | Détail de Réalisation |
 |:---:|---|:---:|---|
@@ -643,8 +643,9 @@ Chaque requête de la collection intègre des tests JavaScript exécutés à la 
 | **V2** | **Service Discovery (Eureka)** | **RÉALISÉ** | Enregistrement dynamique et autonome des microservices sur Eureka Server (Port 8761) avec statuts UP validés en runtime. |
 | **V3** | **API Gateway & Config Server** | **RÉALISÉ** | Config Server centralisé (Port 8888, profil native) et API Gateway dynamique avec Load Balancing Eureka (Port 8080). |
 | **V4** | **Communication Synchrone (OpenFeign)** | **RÉALISÉ** | Clients OpenFeign typés (`SupplierClient`, `TransactionClient`), validation préalable des clés distantes et endpoints de consultation enrichie `/details`. |
-| **V5** | **Communication Asynchrone (RabbitMQ)** | **RÉALISÉ** | Publication de `FindingCreatedEvent` sur RabbitMQ, consommation par `notification-service` (Port 8084) et expédition email (MailHog). |
+| **V5** | **Communication Asynchrone (RabbitMQ)** | **RÉALISÉ** | Première itération événementielle avec RabbitMQ (`audit.findings.queue`) et notification email. |
 | **V6** | **Résilience, Erreurs & Idempotence** | **RÉALISÉ** | Intégration de Resilience4j (Circuit Breaker & Retry avec fallback) sur appels Feign, gestion centralisée des erreurs (`ControllerAdvice`) et idempotence des créations. |
+| **V7** | **Migration Kafka KRaft & EDA Avancée** | **RÉALISÉ** | Migration complète de RabbitMQ vers Apache Kafka 3.9 (KRaft mono-broker sans ZooKeeper) : topic contrôlé `notification.email.requested` (3 partitions), contrat versionné `NotificationEmailRequestedEvent`, clé de partitionnement `findingId`, interface Kafka UI (Port 8090) et Mailpit (Port 8025). |
 
 ### Perspective Long-Terme (Phase 2 & IA)
 Une fois le socle académique V0 à V6 validé :

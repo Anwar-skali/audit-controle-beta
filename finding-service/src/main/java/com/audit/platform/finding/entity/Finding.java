@@ -38,6 +38,13 @@ public class Finding {
     @Column(nullable = false, length = 30)
     private String status;
 
+    /**
+     * Clé d'idempotence (Jalon V6 / V7) transmise par en-tête HTTP 'idempotencyKey' ou 'Idempotency-Key'.
+     * Empêche toute duplication de constat en cas de rejeu réseau.
+     */
+    @Column(name = "idempotency_key", length = 100, unique = true)
+    private String idempotencyKey;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
